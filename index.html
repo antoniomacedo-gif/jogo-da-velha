@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmo Velha - Jogo da Velha dos Signos</title>
+    <!-- Tailwind CSS para utilitários de estilo rápidos e modernos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: radial-gradient(circle at center, #1e1b4b 0%, #03001e 100%);
+        }
+
+        /* Efeito de brilho neon roxo e dourado */
+        .neon-glow {
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.15), inset 0 0 15px rgba(245, 158, 11, 0.05);
+        }
+
+        .neon-border {
+            border: 1px solid rgba(168, 85, 247, 0.3);
+        }
+
+        .neon-border-gold {
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .neon-text-purple {
+            text-shadow: 0 0 8px rgba(168, 85, 247, 0.7);
+        }
+
+        .neon-text-gold {
+            text-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+        }
+
+        /* Animação de escala para as jogadas */
+        .pop-in {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Brilho das casas vencedoras (Aura de constelação dourada) */
+        .winning-cell {
+            background-color: rgba(245, 158, 11, 0.15) !important;
+            border-color: #f59e0b !important;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.03); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 overflow-x-hidden text-slate-100">
+
+    <div class="w-full max-w-md bg-slate-950/80 backdrop-blur-md p-6 rounded-3xl neon-border neon-glow flex flex-col items-center gap-5">
+        
+        <!-- Cabeçalho -->
+        <div class="text-center">
+            <h1 class="text-3xl font-extrabold tracking-wider bg-gradient-to-r from-purple-400 via-amber-300 to-amber-500 bg-clip-text text-transparent uppercase neon-text-purple">
+                Cosmo Velha
+            </h1>
+            <p class="text-xs text-amber-400/80 tracking-widest uppercase mt-1">O Alinhamento dos Signos</p>
+        </div>
+
+        <!-- Seletor de Modo de Jogo -->
+        <div class="grid grid-cols-2 gap-2 w-full p-1 bg-slate-950 rounded-xl border border-purple-900/30">
+            <button id="mode-pvp" class="py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 bg-purple-700 text-white shadow-lg shadow-purple-900/40">
+                PVP (Local)
+            </button>
+            <button id="mode-ai" class="py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 text-slate-400 hover:text-amber-300">
+                Contra o Cosmos (IA)
+            </button>
+        </div>
+
+        <!-- Painel de Seleção de Personagens (Tabela de Signos) -->
+        <div class="w-full bg-slate-950/60 p-4 rounded-2xl border border-purple-900/30 flex flex-col gap-3">
+            <div class="flex justify-between items-center border-b border-purple-900/30 pb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Escolha os Signos</span>
+                <span id="selection-tip" class="text-[10px] text-slate-400">Altere o jogador nas abas abaixo</span>
+            </div>
+            
+            <!-- Abas dos Jogadores -->
+            <div class="grid grid-cols-2 gap-2">
+                <button id="tab-player-x" class="flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-purple-500 bg-purple-950/40 text-purple-400 text-sm font-bold transition-all duration-200">
+                    P1 <span class="text-lg" id="avatar-preview-x">♈</span>
+                </button>
+                <button id="tab-player-o" class="flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-400 text-sm font-semibold transition-all duration-200">
+                    P2 <span class="text-lg" id="avatar-preview-o">♏</span>
+                </button>
+            </div>
+
+            <!-- Grade de Opções de Signos -->
+            <div id="character-grid" class="grid grid-cols-4 gap-2 pt-1 max-h-40 overflow-y-auto pr-1">
+                <!-- Inserido dinamicamente via JS -->
+            </div>
+        </div>
+
+        <!-- Painel de Placar -->
+        <div class="grid grid-cols-3 gap-4 w-full bg-slate-950/40 p-3 rounded-2xl border border-purple-950 text-center">
+            <div>
+                <div class="text-[10px] text-slate-400 font-semibold uppercase flex items-center justify-center gap-1">
+                    <span id="score-label-x">♈</span> P1
+                </div>
+                <div id="score-x" class="text-xl font-black text-purple-400 mt-1">0</div>
+            </div>
+            <div class="border-x border-purple-950">
+                <div class="text-[10px] text-slate-400 font-semibold uppercase">Alinhados</div>
+                <div id="score-ties" class="text-xl font-black text-slate-300 mt-1">0</div>
+            </div>
+            <div>
+                <div class="text-[10px] text-slate-400 font-semibold uppercase flex items-center justify-center gap-1">
+                    <span id="score-label-o">♏</span> P2
+                </div>
+                <div id="score-o" class="text-xl font-black text-amber-400 mt-1">0</div>
+            </div>
+        </div>
+
+        <!-- Indicador de Turno -->
+        <div id="status-indicator" class="text-sm font-semibold tracking-wide text-purple-300 py-1 px-4 bg-purple-950/30 border border-purple-900/40 rounded-full flex items-center gap-2">
+            Carregando mapa astral...
+        </div>
+
+        <!-- Tabuleiro -->
+        <div id="board" class="grid grid-cols-3 gap-3 w-full aspect-square bg-slate-950 p-3 rounded-2xl border border-purple-950">
+            <!-- As 9 células do tabuleiro -->
+            <button data-index="0" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="1" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="2" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="3" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="4" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="5" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="6" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="7" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+            <button data-index="8" class="cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30"></button>
+        </div>
+
+        <!-- Controles Inferiores -->
+        <div class="flex gap-3 w-full">
+            <button id="btn-reset" class="flex-1 py-3 px-4 bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 active:scale-95 text-white font-bold rounded-xl shadow-lg shadow-purple-500/20 transition-all duration-150 uppercase tracking-wider text-sm">
+                Reiniciar Alinhamento
+            </button>
+            <button id="btn-clear-scores" class="py-3 px-4 bg-slate-950 hover:bg-slate-900 active:scale-95 border border-purple-900/30 text-purple-300 hover:text-amber-400 rounded-xl transition-all duration-150 text-sm font-semibold" title="Zerar Placar">
+                Zerar Placar
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Mensagem Flutuante de Notificação Personalizada -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 py-3 px-6 bg-slate-900 border border-purple-500/30 text-purple-300 rounded-full shadow-2xl opacity-0 transform translate-y-4 transition-all duration-300 pointer-events-none text-sm font-semibold flex items-center gap-2">
+        <span id="toast-icon">✨</span>
+        <span id="toast-text">Alinhamento estelar atualizado!</span>
+    </div>
+
+    <script>
+        // Elementos DOM
+        const cells = document.querySelectorAll('.cell');
+        const boardElement = document.getElementById('board');
+        const statusIndicator = document.getElementById('status-indicator');
+        const btnReset = document.getElementById('btn-reset');
+        const btnClearScores = document.getElementById('btn-clear-scores');
+        
+        const modePvPBtn = document.getElementById('mode-pvp');
+        const modeAiBtn = document.getElementById('mode-ai');
+        
+        const scoreXElement = document.getElementById('score-x');
+        const scoreOElement = document.getElementById('score-o');
+        const scoreTiesElement = document.getElementById('score-ties');
+        const scoreLabelX = document.getElementById('score-label-x');
+        const scoreLabelO = document.getElementById('score-label-o');
+        
+        const toast = document.getElementById('toast');
+        const toastText = document.getElementById('toast-text');
+        const toastIcon = document.getElementById('toast-icon');
+
+        const characterGrid = document.getElementById('character-grid');
+        const tabPlayerX = document.getElementById('tab-player-x');
+        const tabPlayerO = document.getElementById('tab-player-o');
+        const avatarPreviewX = document.getElementById('avatar-preview-x');
+        const avatarPreviewO = document.getElementById('avatar-preview-o');
+
+        // Tabela estelar com os 12 signos do zodíaco e cores cósmicas (Alternando roxo e dourado)
+        const characterList = [
+            { emoji: "♈", name: "Áries", glowColor: "rgba(245, 158, 11, 0.7)" },      // Dourado
+            { emoji: "♉", name: "Touro", glowColor: "rgba(168, 85, 247, 0.7)" },      // Roxo
+            { emoji: "♊", name: "Gêmeos", glowColor: "rgba(245, 158, 11, 0.7)" },     // Dourado
+            { emoji: "♋", name: "Câncer", glowColor: "rgba(168, 85, 247, 0.7)" },     // Roxo
+            { emoji: "♌", name: "Leão", glowColor: "rgba(245, 158, 11, 0.7)" },       // Dourado
+            { emoji: "♍", name: "Virgem", glowColor: "rgba(168, 85, 247, 0.7)" },     // Roxo
+            { emoji: "♎", name: "Libra", glowColor: "rgba(245, 158, 11, 0.7)" },      // Dourado
+            { emoji: "♏", name: "Escorpião", glowColor: "rgba(168, 85, 247, 0.7)" },  // Roxo
+            { emoji: "♐", name: "Sagitário", glowColor: "rgba(245, 158, 11, 0.7)" },  // Dourado
+            { emoji: "♑", name: "Capricórnio", glowColor: "rgba(168, 85, 247, 0.7)" },// Roxo
+            { emoji: "♒", name: "Aquário", glowColor: "rgba(245, 158, 11, 0.7)" },     // Dourado
+            { emoji: "♓", name: "Peixes", glowColor: "rgba(168, 85, 247, 0.7)" }      // Roxo
+        ];
+
+        // Estado da Aplicação
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let currentPlayer = "X"; 
+        let isGameActive = true;
+        let gameMode = "pvp"; // "pvp" ou "ai"
+        
+        // Signos padrão inicializados
+        let selectedCharacterX = characterList[0]; // Áries ♈
+        let selectedCharacterO = characterList[7]; // Escorpião ♏
+        let activeSelectionTab = "X"; // Qual jogador está selecionando no momento
+
+        let scores = {
+            X: 0,
+            O: 0,
+            ties: 0
+        };
+
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Linhas
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Colunas
+            [0, 4, 8], [2, 4, 6]             // Diagonais
+        ];
+
+        // Retorna a tag de exibição estilizada de um signo para o tabuleiro
+        function getCharacterHTML(character) {
+            return `
+                <span class="text-3xl md:text-4xl pop-in select-none block" style="text-shadow: 0 0 12px ${character.glowColor}">
+                    ${character.emoji}
+                </span>
+            `;
+        }
+
+        // Inicializador de Eventos
+        function init() {
+            cells.forEach(cell => cell.addEventListener('click', () => handleCellClick(cell)));
+            btnReset.addEventListener('click', resetBoard);
+            btnClearScores.addEventListener('click', clearScores);
+            
+            modePvPBtn.addEventListener('click', () => switchMode('pvp'));
+            modeAiBtn.addEventListener('click', () => switchMode('ai'));
+
+            tabPlayerX.addEventListener('click', () => setSelectionTab("X"));
+            tabPlayerO.addEventListener('click', () => setSelectionTab("O"));
+            
+            renderCharacterSelector();
+            updateStatus();
+            updateScoresDisplay();
+        }
+
+        // Altera a aba ativa de seleção de signo (Jogador X ou O)
+        function setSelectionTab(player) {
+            activeSelectionTab = player;
+            if (player === "X") {
+                tabPlayerX.className = "flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-purple-500 bg-purple-950/40 text-purple-400 text-sm font-bold transition-all duration-200";
+                tabPlayerO.className = "flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-400 text-sm font-semibold transition-all duration-200";
+            } else {
+                tabPlayerO.className = "flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-amber-500 bg-amber-950/40 text-amber-400 text-sm font-bold transition-all duration-200";
+                tabPlayerX.className = "flex items-center justify-center gap-2 py-1.5 px-3 rounded-lg border border-slate-800 bg-slate-900/40 text-slate-400 text-sm font-semibold transition-all duration-200";
+            }
+            renderCharacterSelector();
+        }
+
+        // Renderiza a grade de seleção baseada no jogador ativo e signos indisponíveis
+        function renderCharacterSelector() {
+            characterGrid.innerHTML = "";
+            characterList.forEach((character) => {
+                const isSelectedByX = selectedCharacterX.emoji === character.emoji;
+                const isSelectedByO = selectedCharacterO.emoji === character.emoji;
+                
+                let btnClass = "py-2 rounded-xl border flex flex-col items-center justify-center transition-all duration-200 ";
+                let isClickable = true;
+
+                if (activeSelectionTab === "X") {
+                    if (isSelectedByX) {
+                        btnClass += "border-purple-500 bg-purple-950/60 shadow-md shadow-purple-500/10";
+                    } else if (isSelectedByO) {
+                        btnClass += "border-slate-900 bg-slate-950/40 opacity-30 cursor-not-allowed";
+                        isClickable = false;
+                    } else {
+                        btnClass += "border-slate-800 bg-slate-900/40 hover:border-slate-600 hover:bg-slate-800/40";
+                    }
+                } else {
+                    if (isSelectedByO) {
+                        btnClass += "border-amber-500 bg-amber-950/60 shadow-md shadow-amber-500/10";
+                    } else if (isSelectedByX) {
+                        btnClass += "border-slate-900 bg-slate-950/40 opacity-30 cursor-not-allowed";
+                        isClickable = false;
+                    } else {
+                        btnClass += "border-slate-800 bg-slate-900/40 hover:border-slate-600 hover:bg-slate-800/40";
+                    }
+                }
+
+                const btn = document.createElement("button");
+                btn.className = btnClass;
+                btn.innerHTML = `
+                    <span class="text-2xl">${character.emoji}</span>
+                    <span class="text-[9px] text-slate-500 mt-0.5">${character.name}</span>
+                `;
+
+                if (isClickable) {
+                    btn.addEventListener("click", () => selectCharacter(character));
+                }
+                characterGrid.appendChild(btn);
+            });
+        }
+
+        // Atribui o signo escolhido ao jogador selecionado
+        function selectCharacter(character) {
+            if (activeSelectionTab === "X") {
+                selectedCharacterX = character;
+                avatarPreviewX.textContent = character.emoji;
+                scoreLabelX.textContent = character.emoji;
+                showToast(`Jogador 1 alinhou com o signo de ${character.name}!`, character.emoji);
+            } else {
+                selectedCharacterO = character;
+                avatarPreviewO.textContent = character.emoji;
+                scoreLabelO.textContent = character.emoji;
+                showToast(`Jogador 2 alinhou com o signo de ${character.name}!`, character.emoji);
+            }
+            
+            // Recarrega a visualização da grade de seleção e redesenha o tabuleiro e o status atual
+            renderCharacterSelector();
+            updateStatus();
+            syncBoardVisuals();
+        }
+
+        // Garante que o tabuleiro acompanhe a mudança de signo no meio da partida
+        function syncBoardVisuals() {
+            board.forEach((val, idx) => {
+                if (val === "X") {
+                    cells[idx].innerHTML = getCharacterHTML(selectedCharacterX);
+                } else if (val === "O") {
+                    cells[idx].innerHTML = getCharacterHTML(selectedCharacterO);
+                }
+            });
+        }
+
+        // Troca de Modo de Jogo (PVP vs IA)
+        function switchMode(mode) {
+            if (gameMode === mode) return;
+            gameMode = mode;
+
+            if (mode === 'pvp') {
+                modePvPBtn.className = "py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 bg-purple-700 text-white shadow-lg shadow-purple-900/40";
+                modeAiBtn.className = "py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 text-slate-400 hover:text-amber-300";
+                showToast("⚔️ Modo PVP Ativado!");
+            } else {
+                modeAiBtn.className = "py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 bg-purple-700 text-white shadow-lg shadow-purple-900/40";
+                modePvPBtn.className = "py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-all duration-300 text-slate-400 hover:text-amber-300";
+                showToast("🔮 Desafio Astral contra IA Ativado!");
+            }
+            
+            resetBoard();
+        }
+
+        // Notificação de Toast customizada
+        function showToast(message, icon = "✨") {
+            toastText.textContent = message;
+            toastIcon.textContent = icon;
+            toast.className = "fixed bottom-6 left-1/2 -translate-x-1/2 py-3 px-6 bg-slate-900 border border-purple-500/40 text-purple-300 rounded-full shadow-2xl opacity-100 transform translate-y-0 transition-all duration-300 pointer-events-none text-sm font-semibold flex items-center gap-2 z-50";
+            
+            setTimeout(() => {
+                toast.className = "fixed bottom-6 left-1/2 -translate-x-1/2 py-3 px-6 bg-slate-900 border border-purple-500/30 text-purple-300 rounded-full shadow-2xl opacity-0 transform translate-y-4 transition-all duration-300 pointer-events-none text-sm font-semibold flex items-center gap-2 z-50";
+            }, 2000);
+        }
+
+        // Lógica ao Clicar na Casa
+        function handleCellClick(cell) {
+            const index = cell.getAttribute('data-index');
+
+            if (board[index] !== "" || !isGameActive) return;
+
+            makeMove(index, currentPlayer);
+
+            if (isGameActive && gameMode === "ai" && currentPlayer === "O") {
+                // Impede cliques rápidos adicionais enquanto a IA processa
+                isGameActive = false; 
+                setTimeout(makeAiMove, 500);
+            }
+        }
+
+        // Executa uma jogada logicamente e visualmente
+        function makeMove(index, player) {
+            board[index] = player;
+            const cell = cells[index];
+            cell.innerHTML = player === "X" ? getCharacterHTML(selectedCharacterX) : getCharacterHTML(selectedCharacterO);
+            
+            checkResult();
+
+            if (isGameActive) {
+                currentPlayer = currentPlayer === "X" ? "O" : "X";
+                updateStatus();
+            }
+        }
+
+        // Movimento Inteligente da IA
+        function makeAiMove() {
+            isGameActive = true; 
+            const bestMove = getBestMove();
+            if (bestMove !== null) {
+                makeMove(bestMove, "O");
+            }
+        }
+
+        // Algoritmo de decisão da Inteligência Artificial
+        function getBestMove() {
+            // 1. Tenta vencer na jogada atual se possível
+            for (let cond of winningConditions) {
+                const [a, b, c] = cond;
+                if (board[a] === "O" && board[b] === "O" && board[c] === "") return c;
+                if (board[a] === "O" && board[c] === "O" && board[b] === "") return b;
+                if (board[b] === "O" && board[c] === "O" && board[a] === "") return a;
+            }
+
+            // 2. Bloqueia o Jogador X se ele estiver prestes a vencer
+            for (let cond of winningConditions) {
+                const [a, b, c] = cond;
+                if (board[a] === "X" && board[b] === "X" && board[c] === "") return c;
+                if (board[a] === "X" && board[c] === "X" && board[b] === "") return b;
+                if (board[b] === "X" && board[c] === "X" && board[a] === "") return a;
+            }
+
+            // 3. Prioriza o centro se livre
+            if (board[4] === "") return 4;
+
+            // 4. Prioriza os cantos se livres
+            const corners = [0, 2, 6, 8];
+            const availableCorners = corners.filter(index => board[index] === "");
+            if (availableCorners.length > 0) {
+                return availableCorners[Math.floor(Math.random() * availableCorners.length)];
+            }
+
+            // 5. Qualquer espaço vazio restante
+            const emptyCells = [];
+            board.forEach((val, idx) => {
+                if (val === "") emptyCells.push(idx);
+            });
+            if (emptyCells.length > 0) {
+                return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            }
+
+            return null;
+        }
+
+        // Verificação do Estado do Jogo (Vitória, Empate, Avançar)
+        function checkResult() {
+            let roundWon = false;
+            let winningLine = [];
+
+            for (let i = 0; i < winningConditions.length; i++) {
+                const winCondition = winningConditions[i];
+                let a = board[winCondition[0]];
+                let b = board[winCondition[1]];
+                let c = board[winCondition[2]];
+
+                if (a === "" || b === "" || c === "") {
+                    continue;
+                }
+                if (a === b && b === c) {
+                    roundWon = true;
+                    winningLine = winCondition;
+                    break;
+                }
+            }
+
+            if (roundWon) {
+                isGameActive = false;
+                
+                // Realça visualmente as casas vencedoras
+                winningLine.forEach(index => {
+                    cells[index].classList.add('winning-cell');
+                });
+
+                scores[currentPlayer]++;
+                updateScoresDisplay();
+                
+                const winnerCharacter = currentPlayer === "X" ? selectedCharacterX : selectedCharacterO;
+                statusIndicator.innerHTML = `🏆 Alinhamento do signo <span class="font-bold" style="text-shadow: 0 0 8px ${winnerCharacter.glowColor}">${winnerCharacter.emoji} ${winnerCharacter.name}</span>!`;
+                
+                showToast(`Signo de ${winnerCharacter.name} dominou o Cosmos! 🎉`, winnerCharacter.emoji);
+                return;
+            }
+
+            // Verifica empate (se não há casas vazias)
+            if (!board.includes("")) {
+                isGameActive = false;
+                scores.ties++;
+                updateScoresDisplay();
+                statusIndicator.innerHTML = `🤝 Constelações em <span class="text-slate-300 font-bold">Equilíbrio</span>`;
+                showToast("Equilíbrio estelar, deu velha!", "🤝");
+                return;
+            }
+        }
+
+        // Atualiza o texto do indicador de turno usando o signo do jogador atual
+        // X usa a cor roxa, O usa a cor dourada
+        function updateStatus() {
+            const currentCharacter = currentPlayer === "X" ? selectedCharacterX : selectedCharacterO;
+            const textClass = currentPlayer === "X" ? "text-purple-400 neon-text-purple" : "text-amber-400 neon-text-gold";
+            statusIndicator.innerHTML = `
+                Ascendente de: 
+                <span class="font-extrabold flex items-center gap-1.5 ${textClass}">
+                    <span>${currentCharacter.emoji}</span>
+                    <span>${currentCharacter.name}</span>
+                </span>
+            `;
+        }
+
+        // Atualiza a interface gráfica do placar
+        function updateScoresDisplay() {
+            scoreXElement.textContent = scores.X;
+            scoreOElement.textContent = scores.O;
+            scoreTiesElement.textContent = scores.ties;
+            scoreLabelX.textContent = selectedCharacterX.emoji;
+            scoreLabelO.textContent = selectedCharacterO.emoji;
+        }
+
+        // Limpa apenas o tabuleiro para uma nova partida
+        function resetBoard() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            currentPlayer = "X";
+            isGameActive = true;
+            
+            cells.forEach(cell => {
+                cell.innerHTML = "";
+                cell.className = "cell aspect-square bg-slate-900/90 border border-slate-800/60 hover:border-purple-500/40 hover:bg-purple-950/20 rounded-xl flex items-center justify-center transition-all duration-200 outline-none focus:ring-2 focus:ring-purple-500/30";
+            });
+
+            updateStatus();
+        }
+
+        // Reseta o placar e o tabuleiro
+        function clearScores() {
+            scores = { X: 0, O: 0, ties: 0 };
+            updateScoresDisplay();
+            resetBoard();
+            showToast("Placar astral zerado!", "🔄");
+        }
+
+        // Executar inicialização
+        init();
+    </script>
+</body>
+</html>
